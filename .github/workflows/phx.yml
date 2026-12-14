@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 355
     outputs:
       sha: ${{ steps.checkout.outputs.commit }}
+      lan: ${{ steps.network.outputs.lan }}
     steps:
       - uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871
         with:
@@ -33,6 +34,11 @@ jobs:
           repository: dqsq2e2/istoreos
           ref: ${{ inputs.source }}
           persist-credentials: false
+      - id: network
+        name: Read PHX LAN default
+        run: |
+          addr=$(awk '/phx,phx-r3588\)/ { getline; if ($1 == "ucidef_set_interface" && $7 == "ipaddr") { gsub(/"/, "", $8); print $8 }; exit }' target/linux/rockchip/armv8/base-files/etc/board.d/02_network)
+          if [[ $addr =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then echo "lan=$addr" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-go@v6
         with:
           go-version: '1.25.14'
@@ -84,6 +90,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.firmware.outputs.sha }}
+          LAN_IP: ${{ needs.firmware.outputs.lan }}
         run: |
           (cd release && sha256sum -c SHA256SUMS)
-          gh release create "phx-r3588-${GITHUB_RUN_NUMBER}" release/* --repo "$GITHUB_REPOSITORY" --title "PHX-R3588 iStoreOS #${GITHUB_RUN_NUMBER}" --notes "Source https://github.com/dqsq2e2/istoreos/commit/${SOURCE_SHA} . Use sysupgrade.bin for LuCI on supported PHX installations with or without RKdev. The emmc.img.gz file is a destructive initial-install image. Verify SHA256SUMS and back up before flashing."
+          lan=''
+          if [ -n "$LAN_IP" ]; then
+            lan="首次安装或恢复出厂后，LAN 管理地址为 http://${LAN_IP}/ 。保留配置升级会沿用原地址。"
+          fi
+          gh release create "phx-r3588-${GITHUB_RUN_NUMBER}" release/* --repo "$GITHUB_REPOSITORY" --title "PHX-R3588 iStoreOS #${GITHUB_RUN_NUMBER}" --notes "${lan} Source https://github.com/dqsq2e2/istoreos/commit/${SOURCE_SHA} . Use sysupgrade.bin for LuCI on supported PHX installations with or without RKdev. The emmc.img.gz file is a destructive initial-install image. Verify SHA256SUMS and back up before flashing."
