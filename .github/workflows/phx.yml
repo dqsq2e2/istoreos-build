@@ -6,10 +6,6 @@ on:
         description: dqsq2e2/istoreos branch or commit
         required: true
         default: codex/phx-r3588
-      refresh:
-        type: boolean
-        description: Refresh Git feeds and plugin repositories
-        default: true
       publish:
         type: boolean
         description: Publish verified firmware as a GitHub release
@@ -55,11 +51,19 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: dl
-          key: phx-downloads-${{ hashFiles('phx-r3588/plugins.lock','phx-r3588/build.config') }}-${{ github.run_id }}
+          key: phx-downloads-${{ hashFiles('phx-r3588/install-istore-packages.sh','phx-r3588/build.config') }}-${{ github.run_id }}
           restore-keys: phx-downloads-
+      - name: Resolve current ARM64 releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/phx-releases"
+          for repo in EasyTier/EasyTier MetaCubeX/mihomo; do
+            gh api "repos/$repo/releases?per_page=12" > "$RUNNER_TEMP/phx-releases/${repo##*/}.json"
+          done
       - name: Build and test both partition layouts
         env:
-          REFRESH_PLUGINS: ${{ inputs.refresh }}
+          PHX_RELEASE_METADATA: ${{ runner.temp }}/phx-releases
           JOBS: '4'
         run: |
           set -o pipefail
