@@ -53,11 +53,13 @@ jobs:
           path: dl
           key: phx-downloads-${{ hashFiles('phx-r3588/install-istore-packages.sh','phx-r3588/build.config') }}-${{ github.run_id }}
           restore-keys: phx-downloads-
-      - name: Resolve current ARM64 releases
+      - name: Resolve current ARM64 and RKdev releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
           mkdir -p "$RUNNER_TEMP/phx-releases"
+          gh api --paginate 'repos/dqsq2e2/RKdev-boards/releases?per_page=100' | jq -s 'add' > "$RUNNER_TEMP/phx-releases/RKdev-boards.json"
           for repo in EasyTier/EasyTier MetaCubeX/mihomo; do
             gh api "repos/$repo/releases?per_page=12" > "$RUNNER_TEMP/phx-releases/${repo##*/}.json"
           done
